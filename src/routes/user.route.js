@@ -4,6 +4,7 @@ const userController = require('../controllers/user.controller');
 
 router.post('/register', userController.register);
 router.post('/login', userController.login);
+router.post('/logout', userController.logout);
 router.post('/forgot-password', userController.forgotPassword);
 
 module.exports = router;

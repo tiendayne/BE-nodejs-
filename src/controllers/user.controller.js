@@ -11,13 +11,12 @@ exports.register = async (req, res, next) => {
     if (!username || !password || !security_question || !security_answer) {
       return res.status(400).json({ message: 'Vui long nhap day du thong tin dang ky' });
     }
-
     const existingUser = await UserModel.findByUsername(username);
     if (existingUser) {
       return res.status(400).json({ message: 'Tai khoan da ton tai' });
     }
 
-    const hashedPassword = await giaibcrypt.hash(password, 10);
+    const hashedPassword = await bcrypt.hash(password, 10);
     const hashedAnswer = await bcrypt.hash(normalizeSecurityAnswer(security_answer), 10);
 
     await UserModel.create({
@@ -60,6 +59,11 @@ exports.login = async (req, res, next) => {
     next(error);
   }
 };
+
+exports.logout = (req, res) => {
+  res.json({ removeToken: true });
+};
+
 exports.forgotPassword = async (req, res, next) => {
   try {
     const { username, security_answer, new_password } = req.body;
@@ -81,13 +85,6 @@ exports.forgotPassword = async (req, res, next) => {
 
     res.json({ message: 'Dat lai mat khau thanh cong!' });
   } catch (error) {
-    next(error);
-  }
-};
-exports.logout = async ( req, res, next) => {
-  try{
-    return res.status(201).json({message: "dang xuat thanh cong"});
-  } catch (error){
     next(error);
   }
 };
