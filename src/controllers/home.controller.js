@@ -5,7 +5,7 @@ const UserModel = require('../models/user.model');
 const normalizeSecurityAnswer = (answer) => String(answer).trim().toLowerCase();
 
 const toPositiveNumber = (value, defaultValue, maxValue) => {
-  const number = Number(value);
+  const number = Number(value);  
 
   if (!Number.isInteger(number) || number < 1) {
     return defaultValue;
@@ -53,23 +53,21 @@ const verifyTokenIfProvided = (authorizationHeader) => {
 };
 
 const handleTokenError = (error, res) => {
-  if (error.name === 'TokenExpiredError') {
-    return res.status(401).json({
-      message: 'Token da het han, vui long dang nhap lai',
-      logout: true,
-      confirmOk: true
-    });
+  const messageByErrorName = {
+    TokenExpiredError: 'Token da het han, vui long dang nhap lai',
+    JsonWebTokenError: 'Token loi, vui long dang nhap lai'
+  };
+  const message = messageByErrorName[error.name];
+
+  if (!message) {
+    return null;
   }
 
-  if (error.name === 'JsonWebTokenError') {
-    return res.status(401).json({
-      message: 'Token loi, vui long dang nhap lai',
-      logout: true,
-      confirmOk: true
-    });
-  }
-
-  return null;
+  return res.status(401).json({
+    message,
+    logout: true,
+    confirmOk: true
+  });
 };
 
 exports.getHomeData = async (req, res, next) => {
@@ -103,7 +101,7 @@ exports.getHomeData = async (req, res, next) => {
     next(error);
   }
 };
-
+////////////
 exports.getUsersForHome = async (req, res, next) => {
   try {
     verifyTokenIfProvided(req.headers.authorization);
@@ -184,12 +182,10 @@ exports.deleteUserForHome = async (req, res, next) => {
     if (!deletedCount) {
       return res.status(404).json({ message: 'Khong tim thay user de xoa' });
     }
-
     res.json({ message: 'Xoa user thanh cong' });
   } catch (error) {
     const tokenErrorResponse = handleTokenError(error, res);
     if (tokenErrorResponse) return tokenErrorResponse;
-
     next(error);
   }
-};
+}; 
