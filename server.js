@@ -5,7 +5,7 @@ const db = require('./src/config/db');
 const PORT = process.env.PORT || 3000;
 
 async function initDatabase() {
-  console.log("⏳ Đang kiểm tra và kết nối database PostgreSQL...");
+  console.log("Đang kiểm tra và kết nối database PostgreSQL...");
   const exists = await db.schema.hasTable('users');
 
   if (!exists) {
@@ -20,7 +20,7 @@ async function initDatabase() {
     });
     console.log(" Đã tạo bảng 'users' thành công!");
   } else {
-    console.log(" Kết nối PostgreSQL thành công! Bảng 'users' đã sẵn sàng.");
+    console.log(" Da ket noi database.");
   }
 }
 
@@ -29,9 +29,7 @@ async function startServer() {
     await initDatabase();
     
     app.listen(PORT, () => {
-      console.log(`=================================`);
-      console.log(`🚀 Server đang chạy thành công tại port: ${PORT}`);
-      console.log(`=================================`);
+      console.log(` Server đang chạy thành công tại port: ${PORT}`);
     });
   } catch (error) {
     console.error(' Thất bại: Không thể kết nối hoặc khởi tạo database:', error.message);
@@ -40,5 +38,5 @@ async function startServer() {
 }
 
 // Chạy ứng dụng
-console.log("=== KHỞI ĐỘNG HỆ THỐNG ===");
+console.log("serve sẵn sàng");
 startServer();
