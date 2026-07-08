@@ -1,78 +1,20 @@
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const UserModel = require('../models/user.model');
-
-const normalizeSecurityAnswer = (answer) => String(answer).trim().toLowerCase();
-
-const toPositiveNumber = (value, defaultValue, maxValue) => {
-  const number = Number(value);  
-
-  if (!Number.isInteger(number) || number < 1) {
-    return defaultValue;
-  }
-
-  return maxValue ? Math.min(number, maxValue) : number;
-};
-
-const removeSensitiveUserFields = (user) => ({
-  id: user.id,
-  username: user.username,
-  security_question: user.security_question,
-  created_at: user.created_at,
-  updated_at: user.updated_at
-});
-
-const buildUsersResponse = ({ users, page, limit, total }) => ({
-  message: 'Lay danh sach user thanh cong',
-  data: users,
-  users,
-  pagination: {
-    page,
-    limit,
-    total,
-    totalPages: Math.ceil(total / limit)
-  }
-});
-
-const getUsernameFromToken = (authorizationHeader) => {
-  const token = authorizationHeader?.replace('Bearer ', '');
-
-  if (!token) {
-    return 'ban';
-  }
-
-  return jwt.verify(token, process.env.JWT_SECRET || 'secret').username;
-};
-
-const verifyTokenIfProvided = (authorizationHeader) => {
-  const token = authorizationHeader?.replace('Bearer ', '');
-
-  if (token) {
-    jwt.verify(token, process.env.JWT_SECRET || 'secret');
-  }
-};
-
-const handleTokenError = (error, res) => {
-  const messageByErrorName = {
-    TokenExpiredError: 'Token da het han, vui long dang nhap lai',
-    JsonWebTokenError: 'Token loi, vui long dang nhap lai'
-  };
-  const message = messageByErrorName[error.name];
-
-  if (!message) {
-    return null;
-  }
-
-  return res.status(401).json({
-    message,
-    logout: true,
-    confirmOk: true
-  });
-};
+const handleTokenError = require('../middlewares/token-error.middleware');
+const {
+  getSecurityAnswerFromQuery,
+  normalizeSecurityAnswer,
+  removeSensitiveUserFields,
+  toPositiveNumber
+} = require('../utils/home.util');
 
 exports.getHomeData = async (req, res, next) => {
   try {
-    const username = getUsernameFromToken(req.headers.authorization);
+    const token = req.headers.authorization?.replace('Bearer ', '');
+    const username = token
+      ? jwt.verify(token, process.env.JWT_SECRET || 'secret').username
+      : 'ban';
     const page = toPositiveNumber(req.query.page, 1);
     const limit = toPositiveNumber(req.query.limit, 10, 100);
     const { users, total } = await UserModel.findUsers({ page, limit });
@@ -101,25 +43,12 @@ exports.getHomeData = async (req, res, next) => {
     next(error);
   }
 };
-////////////
 exports.getUsersForHome = async (req, res, next) => {
   try {
-    verifyTokenIfProvided(req.headers.authorization);
-
     const page = toPositiveNumber(req.query.page, 1);
     const limit = toPositiveNumber(req.query.limit, 10, 100);
     const username = req.query.username?.trim();
-    const securityAnswer = (
-      req.query.security_answer ||
-      req.query.answerSecurity ||
-      req.query.securityAnswer ||
-      req.query.answer_security ||
-      req.query.answersercurity ||
-      req.query.answerSercurity ||
-      req.query.answersecurity ||
-      req.query.answer
-    )?.trim();
-
+    const securityAnswer = getSecurityAnswerFromQuery(req.query);
     if (securityAnswer) {
       const users = await UserModel.findUsersForSecurityAnswerFilter({
         username
@@ -134,31 +63,38 @@ exports.getUsersForHome = async (req, res, next) => {
           matchedUsers.push(removeSensitiveUserFields(user));
         }
       }
-
       const total = matchedUsers.length;
       const start = (page - 1) * limit;
       const paginatedUsers = matchedUsers.slice(start, start + limit);
-
-      return res.json(buildUsersResponse({
+      return res.json({
+        message: 'Lay danh sach user thanh cong',
+        data: paginatedUsers,
         users: paginatedUsers,
-        page,
-        limit,
-        total
-      }));
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages: Math.ceil(total / limit)
+        }
+      });
     }
-
     const { users, total } = await UserModel.findUsers({
       page,
       limit,
       username
     });
 
-    res.json(buildUsersResponse({
+    res.json({
+      message: 'Lay danh sach user thanh cong',
+      data: users,
       users,
-      page,
-      limit,
-      total
-    }));
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit)
+      }
+    });
   } catch (error) {
     const tokenErrorResponse = handleTokenError(error, res);
     if (tokenErrorResponse) return tokenErrorResponse;
@@ -169,8 +105,6 @@ exports.getUsersForHome = async (req, res, next) => {
 
 exports.deleteUserForHome = async (req, res, next) => {
   try {
-    verifyTokenIfProvided(req.headers.authorization);
-
     const id = Number(req.params.id);
 
     if (!Number.isInteger(id) || id < 1) {
