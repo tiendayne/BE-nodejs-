@@ -1,7 +1,5 @@
-const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const UserModel = require('../models/user.model');
-const handleTokenError = require('../middlewares/token-error.middleware');
 const {
   getSecurityAnswerFromQuery,
   normalizeSecurityAnswer,
@@ -9,80 +7,43 @@ const {
   toPositiveNumber
 } = require('../utils/home.util');
 
-exports.getHomeData = async (req, res, next) => {
-  try {
-    const token = req.headers.authorization?.replace('Bearer ', '');
-    const username = token
-      ? jwt.verify(token, process.env.JWT_SECRET || 'secret').username
-      : 'ban';
-    const page = toPositiveNumber(req.query.page, 1);
-    const limit = toPositiveNumber(req.query.limit, 10, 100);
-    const { users, total } = await UserModel.findUsers({ page, limit });
-
-    res.json({
-      message: 'Lay du lieu trang home thanh cong',
-      data: {
-        brand: 'Gradiator',
-        title: 'Trang chu',
-        username,
-        greeting: `Xin chao ${username}, ban da dang nhap thanh cong.`,
-        logoutText: 'Dang xuat',
-        users,
-        pagination: {
-          page,
-          limit,
-          total,
-          totalPages: Math.ceil(total / limit)
-        }
-      }
-    });
-  } catch (error) {
-    const tokenErrorResponse = handleTokenError(error, res);
-    if (tokenErrorResponse) return tokenErrorResponse;
-
-    next(error);
-  }
-};
-exports.getUsersForHome = async (req, res, next) => {
+const getUsersForHome = async (req, res, next) => {
   try {
     const page = toPositiveNumber(req.query.page, 1);
     const limit = toPositiveNumber(req.query.limit, 10, 100);
     const username = req.query.username?.trim();
     const securityAnswer = getSecurityAnswerFromQuery(req.query);
+    let users;
+    let total;
+
     if (securityAnswer) {
-      const users = await UserModel.findUsersForSecurityAnswerFilter({
+      const usersForFilter = await UserModel.findUsersForSecurityAnswerFilter({
         username
       });
       const normalizedAnswer = normalizeSecurityAnswer(securityAnswer);
       const matchedUsers = [];
 
-      for (const user of users) {
+      for (const user of usersForFilter) {
         const isMatch = await bcrypt.compare(normalizedAnswer, user.security_answer);
 
         if (isMatch) {
           matchedUsers.push(removeSensitiveUserFields(user));
         }
       }
-      const total = matchedUsers.length;
+
+      total = matchedUsers.length;
       const start = (page - 1) * limit;
-      const paginatedUsers = matchedUsers.slice(start, start + limit);
-      return res.json({
-        message: 'Lay danh sach user thanh cong',
-        data: paginatedUsers,
-        users: paginatedUsers,
-        pagination: {
-          page,
-          limit,
-          total,
-          totalPages: Math.ceil(total / limit)
-        }
+      users = matchedUsers.slice(start, start + limit);
+    } else {
+      const result = await UserModel.findUsers({
+        page,
+        limit,
+        username
       });
+
+      users = result.users;
+      total = result.total;
     }
-    const { users, total } = await UserModel.findUsers({
-      page,
-      limit,
-      username
-    });
 
     res.json({
       message: 'Lay danh sach user thanh cong',
@@ -96,15 +57,15 @@ exports.getUsersForHome = async (req, res, next) => {
       }
     });
   } catch (error) {
-    const tokenErrorResponse = handleTokenError(error, res);
-    if (tokenErrorResponse) return tokenErrorResponse;
-
     next(error);
   }
 };
 
+exports.getHomeData = getUsersForHome;
+exports.getUsersForHome = getUsersForHome;
+
 exports.deleteUserForHome = async (req, res, next) => {
-  try {
+  try {                               
     const id = Number(req.params.id);
 
     if (!Number.isInteger(id) || id < 1) {
@@ -118,8 +79,6 @@ exports.deleteUserForHome = async (req, res, next) => {
     }
     res.json({ message: 'Xoa user thanh cong' });
   } catch (error) {
-    const tokenErrorResponse = handleTokenError(error, res);
-    if (tokenErrorResponse) return tokenErrorResponse;
     next(error);
   }
 }; 

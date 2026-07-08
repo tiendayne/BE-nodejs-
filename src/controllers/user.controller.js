@@ -60,6 +60,11 @@ exports.login = async (req, res, next) => {
   }
 };
 
+exports.logout = (req, res) => {
+  res.json({ message: 'Dang xuat thanh cong' });
+};
+
+
 exports.forgotPassword = async (req, res, next) => {
   try {
     const { username, security_answer, new_password } = req.body;

@@ -6,16 +6,21 @@ const getBearerToken = (authorizationHeader) => {
     : authorizationHeader;
 };
 
+const sendTokenInvalidResponse = (res, message) => {
+  return res.status(401).json({
+    message,
+    logout: true,
+    confirmOk: true,
+    showWindowForm: true,
+    redirectTo: '/login'
+  });
+};
+
 exports.checkToken = (req, res) => {
   const token = getBearerToken(req.headers.authorization);
 
   if (!token) {
-    return res.status(401).json({
-      message: 'Chua co token, vui long dang nhap lai',
-      logout: true,
-      confirmOk: true,
-      redirectTo: '/login'
-    });
+    return sendTokenInvalidResponse(res, 'Chua co token, vui long dang ky lai');
   }
 
   try {
@@ -31,28 +36,13 @@ exports.checkToken = (req, res) => {
     });
   } catch (error) {
     if (error.name === 'TokenExpiredError') {
-      return res.status(401).json({
-        message: 'Token da het han, vui long dang nhap lai',
-        logout: true,
-        confirmOk: true,
-        redirectTo: '/login'
-      });
+      return sendTokenInvalidResponse(res, 'Token da het han, vui long dang ky lai');
     }
 
     if (error.name === 'JsonWebTokenError') {
-      return res.status(401).json({
-        message: 'Token loi, vui long dang nhap lai',
-        logout: true,
-        confirmOk: true,
-        redirectTo: '/login'
-      });
+      return sendTokenInvalidResponse(res, 'Token loi, vui long dang ky lai');
     }
 
-    return res.status(401).json({
-      message: 'Token khong hop le, vui long dang nhap lai',
-      logout: true,
-      confirmOk: true,
-      redirectTo: '/login'
-    });
+    return sendTokenInvalidResponse(res, 'Token khong hop le, vui long dang ky lai');
   }
 };

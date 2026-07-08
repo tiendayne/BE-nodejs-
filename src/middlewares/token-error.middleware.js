@@ -1,7 +1,7 @@
 const handleTokenError = (error, res) => {
   const messageByErrorName = {
-    TokenExpiredError: 'Token da het han, vui long dang nhap lai',
-    JsonWebTokenError: 'Token loi, vui long dang nhap lai'
+    TokenExpiredError: 'Token da het han, vui long dang ky lai',
+    JsonWebTokenError: 'Token loi, vui long dang ky lai'
   };
   const message = messageByErrorName[error.name];
 
@@ -13,7 +13,8 @@ const handleTokenError = (error, res) => {
     message,
     logout: true,
     confirmOk: true,
-    redirectTo: '/login'
+    showWindowForm: true,
+    redirectTo: '/register'
   });
 };
 
