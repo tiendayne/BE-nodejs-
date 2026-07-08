@@ -4,6 +4,7 @@
   "description": "",
   "main": "server.js",
   "scripts": {
+    "build": "node --check server.js && node --check src/app.js && node --check src/config/db.js && node --check src/controllers/checktoken.controller.js && node --check src/controllers/home.controller.js && node --check src/controllers/user.controller.js && node --check src/middlewares/error.middleware.js && node --check src/middlewares/token-error.middleware.js && node --check src/models/user.model.js && node --check src/routes/home.route.js && node --check src/routes/index.js && node --check src/routes/user.route.js && node --check src/utils/home.util.js",
     "test": "echo \"Error: no test specified\" && exit 1",
     "start": "node server.js"
   },
