@@ -31,6 +31,18 @@ app.options(/(.*)/, cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// Health endpoint for browsers and deployment checks.
+app.get('/', (req, res) => {
+  res.json({
+    success: true,
+    message: 'API dang hoat dong',
+    baseUrl: '/api/v1'
+  });
+});
+
+// Browsers request this automatically when opening the server URL.
+app.get('/favicon.ico', (req, res) => res.status(204).end());
+
 app.use('/api/v1', routes);
 
 app.use((req, res, next) => {

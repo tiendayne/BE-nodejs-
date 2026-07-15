@@ -1,4 +1,5 @@
 const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
 const UserModel = require('../models/user.model');
 const {
   getSecurityAnswerFromQuery,
@@ -7,8 +8,64 @@ const {
   toPositiveNumber
 } = require('../utils/home.util');
 
+const getBearerToken = (authorizationHeader) => {
+  if (!authorizationHeader) {
+    return null;
+  }
+  if (!authorizationHeader.startsWith('Bearer ')) {
+    return null;
+  }
+  return authorizationHeader.slice(7);
+};
+
+const sendTokenInvalidResponse = (res, message) => {
+  return res.status(401).json({
+    message,
+    logout: true,
+    confirmOk: true,
+    showWindowForm: true,
+    redirectTo: '/register'
+  });
+};
+
+const handleTokenError = (error, res) => {
+  const messageByErrorName = {
+    TokenExpiredError: 'Token da het han, vui long dang ky lai',
+    JsonWebTokenError: 'Token loi, vui long dang ky lai'
+  };
+  const message = messageByErrorName[error.name];
+
+  if (!message) {
+    return null;
+  }
+
+  return sendTokenInvalidResponse(res, message);
+};
+
+const verifyTokenForHome = (req, res) => {
+  const token = getBearerToken(req.headers.authorization);
+
+  if (!token) {
+    sendTokenInvalidResponse(res, 'Chua co token, vui long dang ky lai');
+    return false;
+  }
+
+  try {
+    req.user = jwt.verify(token, process.env.JWT_SECRET || 'secret');
+    return true;
+  } catch (error) {
+    handleTokenError(error, res)
+      || sendTokenInvalidResponse(res, 'Token khong hop le, vui long dang ky lai');
+    return false;
+  }
+};
+
 const getUsersForHome = async (req, res, next) => {
   try {
+    if (!verifyTokenForHome(req, res)) {
+      return;
+    }
+
     const page = toPositiveNumber(req.query.page, 1);
     const limit = toPositiveNumber(req.query.limit, 10, 100);
     const username = req.query.username?.trim();
@@ -21,7 +78,7 @@ const getUsersForHome = async (req, res, next) => {
         username
       });
       const normalizedAnswer = normalizeSecurityAnswer(securityAnswer);
-      const matchedUsers = [];
+      const matchedUsers = []; // sercurityAnswer
 
       for (const user of usersForFilter) {
         const isMatch = await bcrypt.compare(normalizedAnswer, user.security_answer);
@@ -30,7 +87,6 @@ const getUsersForHome = async (req, res, next) => {
           matchedUsers.push(removeSensitiveUserFields(user));
         }
       }
-
       total = matchedUsers.length;
       const start = (page - 1) * limit;
       users = matchedUsers.slice(start, start + limit);
@@ -48,7 +104,6 @@ const getUsersForHome = async (req, res, next) => {
     res.json({
       message: 'Lay danh sach user thanh cong',
       data: users,
-      users,
       pagination: {
         page,
         limit,
@@ -65,7 +120,11 @@ exports.getHomeData = getUsersForHome;
 exports.getUsersForHome = getUsersForHome;
 
 exports.deleteUserForHome = async (req, res, next) => {
-  try {                               
+  try {
+    if (!verifyTokenForHome(req, res)) {
+      return;
+    }
+
     const id = Number(req.params.id);
 
     if (!Number.isInteger(id) || id < 1) {
